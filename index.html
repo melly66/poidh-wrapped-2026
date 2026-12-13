@@ -389,80 +389,131 @@ async function ensureFonts(timeoutMs=3000){
 function drawCard(w,ens,width,height){
   const c=document.createElement("canvas");c.width=width;c.height=height;
   const x=c.getContext("2d");const land=width>height;
-  // Hark spec design space: 1920x1080. Square = proportional scale, centered.
-  const NAVY="#0B182E",NAVY2="#142848",CORAL="#F2615A",MUT="#A0B2CD",UNIT="#DCE4F0",WHITE="#FFFFFF";
-  const mont=(px,wgt)=>`${wgt} ${px}px Montserrat,"Arial Black",Arial,sans-serif`;
-  const mono=px=>`700 ${px}px "Space Mono","Courier New",monospace`;
+  // draw on a fixed logical canvas (1200x675 landscape, 1080x1080 square) and scale to any export size
+  const SC=land?width/1200:width/1080;x.scale(SC,SC);
+  width=land?1200:1080;height=land?675:1080;
+  const CORAL="#F2615A",NAVY="#0B182E",WHITE="#FFFFFF",MUTED="#A0B2CD",UNIT="#DCE4F0";
+  const F={
+    xb:px=>`800 ${px}px Montserrat,"Arial Black",Arial,sans-serif`,
+    black:px=>`900 ${px}px Montserrat,"Arial Black",Arial,sans-serif`,
+    semi:px=>`600 ${px}px Montserrat,Arial,sans-serif`,
+    mono:(px,wgt=700)=>`${wgt} ${px}px "Space Mono","Courier New",monospace`
+  };
+  // layout: landscape = 1920x1080 master scaled x0.625; square tuned for 1080x1080
+  const L=land?{
+    pad:56,logoCy:64,logoR:20,logoRing:9,logoTxt:33,logoGap:51,
+    nameTop:100,name:49,boxTop:162,wrap:65,boxPadX:16,boxPadY:11,
+    yearGap:14,year:60,tag:18,tagGap:12,colW:640,
+    hist:{x:56,y:372,w:644,h:266,r:18,in:26,head:15,label:14,rowY:58,rowH:74,num:29,div:46,foot:14},
+    phone:{x:806,y:75,w:281,h:538,frame:9,r:19,ir:12},stamp:{dx:-44,dy:25,w:56,h:188,font:40},
+    dots:{x0:1075,x1:1190,y0:350,y1:665,step:21,r:3},
+    glowC:[1031,156,420],glowB:[62,656,330],orbit:[906,75]
+  }:{
+    pad:56,logoCy:72,logoR:24,logoRing:10,logoTxt:38,logoGap:60,
+    nameTop:118,name:58,boxTop:192,wrap:76,boxPadX:18,boxPadY:13,
+    yearGap:16,year:70,tag:21,tagGap:14,colW:560,
+    hist:{x:56,y:712,w:968,h:322,r:22,in:36,head:18,label:16,rowY:68,rowH:84,num:36,div:54,foot:17},
+    phone:{x:690,y:66,w:322,h:616,frame:11,r:22,ir:14},stamp:{dx:-52,dy:30,w:62,h:210,font:46},
+    dots:{x0:920,x1:1050,y0:640,y1:1050,step:24,r:3},
+    glowC:[930,140,480],glowB:[60,1040,360],orbit:[760,70]
+  };
   const rr=(rx,ry,rw,rh,r)=>{x.beginPath();x.moveTo(rx+r,ry);x.arcTo(rx+rw,ry,rx+rw,ry+rh,r);
     x.arcTo(rx+rw,ry+rh,rx,ry+rh,r);x.arcTo(rx,ry+rh,rx,ry,r);x.arcTo(rx,ry,rx+rw,ry,r);x.closePath()};
   const fit=(text,makeFont,px,maxW,minPx)=>{let size=px;x.font=makeFont(size);
     while(size>minPx&&x.measureText(text).width>maxW){size-=1;x.font=makeFont(size)}return size};
-  // full-bleed background (also fills square letterbox)
-  const bg=x.createLinearGradient(0,0,width*.55+height*.45,width*.55+height*.45);
-  // diagonal t=(x/W)*.55+(y/H)*.45 approximated by gradient vector
-  const g=x.createLinearGradient(0,0,width*(.55/(.55+.45)),height*(.45/(.55+.45)));
-  g.addColorStop(0,NAVY);g.addColorStop(1,NAVY2);x.fillStyle=g;x.fillRect(0,0,width,height);
-  const s=land?width/1920:width/1920;
-  x.save();
-  if(!land)x.translate(0,(height-1080*s)/2);
-  x.scale(s,s);
-  // glows (radial-gradient equivalent of blurred ellipses)
-  let glow=x.createRadialGradient(1650,250,0,1650,250,660);
-  glow.addColorStop(0,"rgba(242,97,90,.27)");glow.addColorStop(1,"rgba(242,97,90,0)");
-  x.fillStyle=glow;x.fillRect(900,-300,1020,1150);
-  glow=x.createRadialGradient(100,1050,0,100,1050,560);
-  glow.addColorStop(0,"rgba(80,120,200,.18)");glow.addColorStop(1,"rgba(80,120,200,0)");
-  x.fillStyle=glow;x.fillRect(-320,620,900,760);
-  // orbit lines top-right
-  x.strokeStyle="rgba(255,255,255,.11)";x.lineWidth=3;
-  for(let i=0;i<3;i++){x.beginPath();
-    x.ellipse(1620,120,330+i*95,105+i*42,-.18,0,Math.PI*2);x.stroke()}
-  // dot grid right
-  x.fillStyle="rgba(255,255,255,.157)";
-  for(let dy=560;dy<=1060;dy+=34)for(let dx=1720;dx<=1900;dx+=34){
-    x.beginPath();x.arc(dx,dy,5,0,Math.PI*2);x.fill()}
-  x.textAlign="left";x.textBaseline="alphabetic";
-  const LX=90;
-  // logo ring o64 hole o36, text +82
-  x.fillStyle=CORAL;x.beginPath();x.arc(LX+32,102,32,0,Math.PI*2);x.fill();
-  x.fillStyle=NAVY;x.beginPath();x.arc(LX+32,102,18,0,Math.PI*2);x.fill();
-  x.fillStyle=CORAL;x.font=mono(52);x.fillText("poidh",LX+82,120);
-  // title
+  // ---- background: navy diagonal gradient + soft coral / blue glow ----
+  const bg=x.createLinearGradient(0,0,width,height);
+  bg.addColorStop(0,"#0B182E");bg.addColorStop(1,"#142848");
+  x.fillStyle=bg;x.fillRect(0,0,width,height);
+  const glow=(cx,cy,r,rgb,a)=>{const g=x.createRadialGradient(cx,cy,0,cx,cy,r);
+    g.addColorStop(0,`rgba(${rgb},${a})`);g.addColorStop(.55,`rgba(${rgb},${a*.45})`);g.addColorStop(1,`rgba(${rgb},0)`);
+    x.fillStyle=g;x.fillRect(0,0,width,height)};
+  glow(L.glowC[0],L.glowC[1],L.glowC[2],"242,97,90",.30);
+  glow(L.glowB[0],L.glowB[1],L.glowB[2],"80,120,200",.18);
+  // orbit scribbles (top right)
+  x.save();x.strokeStyle="rgba(255,255,255,.11)";x.lineWidth=land?1.9:2.2;x.lineJoin="round";
+  const sc=land?.625:.7;
+  for(let k=0;k<3;k++){x.beginPath();
+    for(let i=0;i<120;i++){const a=i/8,r=120+60*Math.sin(i/11+k);
+      const px=L.orbit[0]+(k*60+r*Math.cos(a)*1.6+i*2.2)*sc,py=L.orbit[1]+(k*40+r*Math.sin(a)*.6)*sc;
+      i?x.lineTo(px,py):x.moveTo(px,py)}
+    x.stroke()}
+  x.restore();
+  // dot grid
+  x.fillStyle="rgba(255,255,255,.16)";
+  for(let gx=L.dots.x0;gx<=L.dots.x1;gx+=L.dots.step)for(let gy=L.dots.y0;gy<=L.dots.y1;gy+=L.dots.step){
+    x.beginPath();x.arc(gx,gy,L.dots.r,0,Math.PI*2);x.fill()}
+  // ---- logo ----
+  x.textAlign="left";x.textBaseline="middle";
+  x.fillStyle=CORAL;x.beginPath();x.arc(L.pad+L.logoR,L.logoCy,L.logoR,0,Math.PI*2);x.fill();
+  x.fillStyle=NAVY;x.beginPath();x.arc(L.pad+L.logoR,L.logoCy,L.logoR-L.logoRing,0,Math.PI*2);x.fill();
+  x.fillStyle=CORAL;x.font=F.mono(L.logoTxt);x.fillText("poidh",L.pad+L.logoGap,L.logoCy+1);
+  // ---- title (Spotify Wrapped style) ----
+  x.textBaseline="top";
   const rawName=displayName(w,ens);
   const isAddr=rawName.startsWith("0x")||rawName.includes(".");
   const nameTxt=isAddr?rawName:(rawName.charAt(0).toUpperCase()+rawName.slice(1))+"'s Year";
-  x.fillStyle=CORAL;fit(nameTxt,px=>mont(px,800),78,1030,34);
-  x.fillText(nameTxt,LX,245);
-  // Wrapped box 571x133 top260 padding26/18
-  x.fillStyle=CORAL;x.fillRect(LX,260,571,133);
-  x.fillStyle=NAVY;x.font=mont(104,900);
-  x.fillText("Wrapped",LX+26,260+18+104*.82);
-  // 2026 top405
-  x.fillStyle=CORAL;x.font=mont(96,800);x.fillText("2026",LX,405+96*.82);
-  // tagline dot o12 + SemiBold28
-  x.beginPath();x.arc(LX+6,536,6,0,Math.PI*2);x.fill();
-  x.fillStyle=WHITE;x.font=mont(28,600);
-  x.fillText("a year of social bounties for fun",LX+26,546);
-  // phone: screenshot 449x860 at 1290,120; frame 14 radius30; backing -6deg offset-40/-30; shadow
-  const FX=1276,FY=106,FW=477,FH=888;
-  x.save();x.translate(FX+FW/2-40,FY+FH/2-30);x.rotate(6*Math.PI/180);
-  x.fillStyle=CORAL;rr(-FW/2,-FH/2,FW,FH,28);x.fill();x.restore();
-  x.save();x.shadowColor="rgba(0,0,0,.59)";x.shadowOffsetX=18;x.shadowOffsetY=24;x.shadowBlur=22;
-  x.fillStyle=WHITE;rr(FX,FY,FW,FH,30);x.fill();x.restore();
-  x.save();rr(1290,120,449,860,20);x.clip();
-  if(DASH_IMG.complete&&DASH_IMG.naturalWidth)x.drawImage(DASH_IMG,1290,120,449,860);
-  else{x.fillStyle=NAVY2;x.fillRect(1290,120,449,860);x.fillStyle=CORAL;
-    x.font=mono(52);x.textAlign="center";x.fillText("poidh",1514,560);x.textAlign="left"}
+  x.fillStyle=CORAL;fit(nameTxt,F.xb,L.name,L.colW,26);
+  x.fillText(nameTxt,L.pad,L.nameTop);
+  x.textBaseline="alphabetic";x.font=F.black(L.wrap);
+  const m=x.measureText("Wrapped");
+  const capH=m.actualBoundingBoxAscent+m.actualBoundingBoxDescent;
+  const boxW=m.width+L.boxPadX*2,boxH=capH+L.boxPadY*2;
+  x.fillStyle=CORAL;x.fillRect(L.pad,L.boxTop,boxW,boxH);
+  x.textBaseline="alphabetic";x.fillStyle=NAVY;
+  x.fillText("Wrapped",L.pad+L.boxPadX,L.boxTop+L.boxPadY+m.actualBoundingBoxAscent);
+  const boxBottom=L.boxTop+boxH;
+  x.font=F.xb(L.year);
+  const ym=x.measureText("2026");
+  const yearBase=boxBottom+L.yearGap+ym.actualBoundingBoxAscent;
+  x.fillStyle=CORAL;x.fillText("2026",L.pad,yearBase);
+  const yearBottom=yearBase+ym.actualBoundingBoxDescent;
+  // tagline
+  const tagMid=yearBottom+L.tagGap+L.tag*.6;
+  x.fillStyle=CORAL;x.beginPath();x.arc(L.pad+L.tag*.22,tagMid,L.tag*.22,0,Math.PI*2);x.fill();
+  x.fillStyle=WHITE;x.font=F.semi(L.tag);x.textBaseline="middle";
+  x.fillText("a year of social bounties for fun",L.pad+L.tag*.95,tagMid);
+  x.textBaseline="alphabetic";
+  if(!land){ // archetype fills the square layout
+    const aTop=tagMid+L.tag+44;
+    x.fillStyle=MUTED;x.font=F.mono(16);x.fillText("2026 ARCHETYPE",L.pad,aTop);
+    x.fillStyle=WHITE;fit(w.archetype,F.xb,50,L.colW,30);x.fillText(w.archetype,L.pad,aTop+58);
+    x.fillStyle="rgba(255,255,255,.78)";x.font=F.semi(21);
+    const words=(w.why||"").split(" ");let line="",ly=aTop+98;
+    for(const wd of words){if(x.measureText(line+" "+wd).width>L.colW-20){x.fillText(line,L.pad,ly);ly+=31;line=wd}else line=line?line+" "+wd:wd}
+    if(line)x.fillText(line,L.pad,ly);
+  }
+  // ---- phone poster (right): tilted coral backing, shadow, white frame, dashboard, vertical 2026 tab ----
+  const P=L.phone,fr=P.frame;
+  const FX=P.x-fr,FY=P.y-fr,FW=P.w+fr*2,FH=P.h+fr*2;
+  x.save();x.translate(FX+FW/2+3,FY+FH/2-5);x.rotate(6*Math.PI/180);
+  x.fillStyle=CORAL;rr(-FW/2,-FH/2,FW,FH,P.r-2);x.fill();x.restore();
+  x.save();x.shadowColor="rgba(0,0,0,.55)";x.shadowBlur=land?28:32;x.shadowOffsetX=land?11:13;x.shadowOffsetY=land?15:17;
+  x.fillStyle=WHITE;rr(FX,FY,FW,FH,P.r);x.fill();x.restore();
+  x.fillStyle=WHITE;rr(FX,FY,FW,FH,P.r);x.fill();
+  x.save();rr(P.x,P.y,P.w,P.h,P.ir);x.clip();
+  if(DASH_IMG.complete&&DASH_IMG.naturalWidth){
+    // cover-fit, keep aspect (no stretching)
+    const ir=DASH_IMG.naturalWidth/DASH_IMG.naturalHeight,br=P.w/P.h;
+    let sw=DASH_IMG.naturalWidth,sh=DASH_IMG.naturalHeight,sx=0,sy=0;
+    if(ir>br){sw=sh*br;sx=(DASH_IMG.naturalWidth-sw)/2}else{sh=sw/br;sy=0}
+    x.drawImage(DASH_IMG,sx,sy,sw,sh,P.x,P.y,P.w,P.h);
+  }else{x.fillStyle="#131B3D";x.fillRect(P.x,P.y,P.w,P.h);
+    x.fillStyle=CORAL;x.font=F.xb(44);x.textAlign="center";x.textBaseline="middle";
+    x.fillText("poidh",P.x+P.w/2,P.y+P.h/2);x.textAlign="left";x.textBaseline="alphabetic"}
   x.restore();
-  // tab 2026 chip 300x90 radius14 rot90 at left frame
-  x.save();x.translate(FX-26,FY+204);x.rotate(-Math.PI/2);
-  x.fillStyle=CORAL;rr(-150,-45,300,90,14);x.fill();
-  x.fillStyle=NAVY;x.font=mont(64,900);x.textAlign="center";x.textBaseline="middle";
-  x.fillText("2026",0,4);x.restore();x.textAlign="left";x.textBaseline="alphabetic";
-  // history card 90..1120, 596..1020 radius28
-  x.fillStyle="rgba(17,33,60,.922)";rr(90,596,1030,424,28);x.fill();
-  x.strokeStyle=CORAL;x.lineWidth=3;rr(90,596,1030,424,28);x.stroke();
-  x.fillStyle=CORAL;x.font=mono(24);x.fillText("MY POIDH HISTORY",134,654);
+  const S=L.stamp,TX=FX+S.dx,TY=P.y+S.dy;
+  x.fillStyle=CORAL;rr(TX,TY,S.w,S.h,land?9:10);x.fill();
+  x.save();x.translate(TX+S.w/2,TY+S.h/2);x.rotate(-Math.PI/2);
+  x.fillStyle=NAVY;x.font=F.black(S.font);x.textAlign="center";x.textBaseline="middle";
+  x.fillText("2026",0,2);x.restore();x.textAlign="left";x.textBaseline="alphabetic";
+  // ---- history card (bottom-left) ----
+  const H=L.hist,IN=H.in;
+  x.fillStyle="rgba(17,33,60,.92)";rr(H.x,H.y,H.w,H.h,H.r);x.fill();
+  x.strokeStyle=CORAL;x.lineWidth=land?2:2.5;rr(H.x,H.y,H.w,H.h,H.r);x.stroke();
+  x.textBaseline="top";
+  x.fillStyle=CORAL;x.font=F.mono(H.head);
+  x.fillText("MY POIDH HISTORY",H.x+IN,H.y+IN*.75);
   const record=w.winRate===null?"—":Math.round(w.winRate*100)+"%";
   const cells=[
     ["BOUNTIES",[[String(w.created.length),"posted"],[String(w.funded.length),"funded"]]],
@@ -470,39 +521,42 @@ function drawCard(w,ens,width,height){
     ["THE MONEY",[[fmtEth(w.ethIn),"ETH in"],[fmtEth(w.ethEarned),"ETH won"]]],
     ["THE RECORD",[[record,"win rate"],[String(w.bestStreak),"-win streak"]]]
   ];
+  const colW=(H.w-IN*3)/2;
+  const segW=(parts,s)=>{let t=0;parts.forEach(([num,unit],j)=>{
+    x.font=F.xb(s);t+=x.measureText(num).width;
+    x.font=F.semi(Math.round(s*.5));t+=(unit.startsWith("-")?0:s*.18)+x.measureText(unit).width;
+    if(j<parts.length-1)t+=x.measureText("  ·  ").width});return t};
+  // one shared number size for all four cells so the grid stays even
+  let size=H.num;
+  while(size>16&&cells.some(([,parts])=>segW(parts,size)>colW))size-=1;
+  const divY=H.y+H.h-H.div;
+  const headBottom=H.y+IN*.75+H.head*1.4;
+  const blockH=H.label*1.25+8+size*.95;          // label + gap + number cap height
+  const free=(divY-headBottom)-blockH*2;
+  const gapV=free/3;                              // equal space above, between, below
   cells.forEach(([label,parts],i)=>{
-    const cx=i%2?627:134,cy=596+118+Math.floor(i/2)*118;
-    x.fillStyle=MUT;x.font=mono(22);x.fillText(label,cx,cy);
-    const segW=sz=>{let t=0;parts.forEach(([num,unit],j)=>{
-      x.font=mont(sz,800);t+=x.measureText(num).width;
-      x.font=mont(23,600);t+=10+x.measureText(unit).width;
-      if(j<parts.length-1){x.fillStyle=MUT;t+=x.measureText(" · ").width}});return t};
-    let size=46;while(size>24&&segW(size)>449)size-=1;
-    let tx=cx;const ty=cy+58;
+    const r=Math.floor(i/2);
+    const cx=H.x+IN+(i%2)*(colW+IN),cy=headBottom+gapV+r*(blockH+gapV);
+    x.textBaseline="top";x.fillStyle=MUTED;x.font=F.mono(H.label);x.fillText(label,cx,cy);
+    x.textBaseline="alphabetic";
+    const base=cy+H.label*1.25+8+size*.95;let tx=cx;
     parts.forEach(([num,unit],j)=>{
-      x.fillStyle=WHITE;x.font=mont(size,800);x.fillText(num,tx,ty);
-      tx+=x.measureText(num).width+10;
-      x.fillStyle=UNIT;x.font=mont(23,600);x.fillText(unit,tx,ty);
-      tx+=x.measureText(unit).width;
-      if(j<parts.length-1){x.fillStyle=MUT;x.fillText(" · ",tx,ty);tx+=x.measureText(" · ").width}
+      x.fillStyle=WHITE;x.font=F.xb(size);x.fillText(num,tx,base);
+      tx+=x.measureText(num).width+(unit.startsWith("-")?0:size*.18);
+      x.fillStyle=UNIT;x.font=F.semi(Math.round(size*.5));x.fillText(unit,tx,base);tx+=x.measureText(unit).width;
+      if(j<parts.length-1){x.fillStyle=MUTED;x.fillText("  ·  ",tx,base);tx+=x.measureText("  ·  ").width}
     });
   });
-  x.strokeStyle="rgba(255,255,255,.235)";x.lineWidth=2;
-  x.beginPath();x.moveTo(134,948);x.lineTo(1076,948);x.stroke();
-  x.fillStyle=WHITE;x.font=mono(22);
-  x.fillText(short(w.acct.address).replace("…","..."),134,988);
-  x.textAlign="right";x.fillText("pics or it didn't happen · poidh bounty #1592",1076,988);
-  x.textAlign="left";
-  x.restore();
-  if(!land){ // archetype in square letterbox bottom
-    x.fillStyle=MUT;x.font=mono(20);x.textAlign="center";
-    x.fillText("2026 ARCHETYPE",width/2,height-118);
-    x.fillStyle=WHITE;fit(w.archetype,px=>mont(px,800),44,760,26);
-    x.fillText(w.archetype,width/2,height-66);x.textAlign="left";
-  }
+  x.strokeStyle="rgba(255,255,255,.24)";x.lineWidth=land?1.3:1.5;
+  x.beginPath();x.moveTo(H.x+IN,divY);x.lineTo(H.x+H.w-IN,divY);x.stroke();
+  x.textBaseline="middle";x.fillStyle=WHITE;x.font=F.mono(H.foot);
+  const footY=divY+(H.h-(H.h-H.div))/2+1;
+  x.fillText(short(w.acct.address).replace("…","..."),H.x+IN,footY);
+  x.textAlign="right";
+  x.fillText("pics or it didn't happen · poidh bounty #1592",H.x+H.w-IN,footY);
+  x.textAlign="left";x.textBaseline="alphabetic";
   return c;
 }
-
 function download(canvas,name){
   canvas.toBlob(b=>{const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)},"image/png");
 }
