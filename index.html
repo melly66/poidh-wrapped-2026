@@ -368,33 +368,71 @@ function renderWrap(w,ens){
 function drawCard(w,ens,width,height){
   const c=document.createElement("canvas");c.width=width;c.height=height;
   const x=c.getContext("2d");
+  const land=width>height;
   const g=x.createLinearGradient(0,0,width,height);
   g.addColorStop(0,"#2a0a4a");g.addColorStop(.55,"#7a1042");g.addColorStop(1,"#ff7a3d");
   x.fillStyle=g;x.fillRect(0,0,width,height);
   const blob=(cx,cy,r,col)=>{const rg=x.createRadialGradient(cx,cy,0,cx,cy,r);rg.addColorStop(0,col);rg.addColorStop(1,"transparent");x.fillStyle=rg;x.beginPath();x.arc(cx,cy,r,0,7);x.fill()};
   blob(width*.88,height*.08,width*.42,"rgba(45,212,255,.55)");
   blob(width*.06,height*.95,width*.4,"rgba(182,243,76,.4)");
-  const pad=width*.07;let y=height*.14;
-  x.fillStyle="#b6f34c";x.font="800 "+Math.round(width*.026)+"px system-ui,Arial";
-  x.fillText("P O I D H   W R A P P E D   2 0 2 6",pad,y);y+=height*.11;
-  x.fillStyle="#fff";x.font="900 "+Math.round(width*.062)+"px system-ui,Arial";
-  x.fillText(displayName(w,ens)+"'s year",pad,y);y+=width*.072;
-  x.font="900 "+Math.round(width*.062)+"px system-ui,Arial";
-  const grad=x.createLinearGradient(pad,0,width-pad,0);grad.addColorStop(0,"#2dd4ff");grad.addColorStop(1,"#b6f34c");
-  x.fillStyle=grad;x.fillText(w.archetype,pad,y);y+=height*.115;
-  const rows=[
-    [w.created.length+" posted · "+w.funded.length+" funded","bounties"],
-    [w.claims.length+" submitted · "+w.won.length+" won 🏆","claims"],
-    [fmtEth(w.ethIn)+" ETH in · "+fmtEth(w.ethEarned)+" ETH won","the money"],
-    [(w.winRate===null?"—":Math.round(w.winRate*100)+"% win rate")+(w.bestStreak>1?" · "+w.bestStreak+"-win streak":""),"the record"]
+  // Layout per riset tipografi Wrapped: label DI ATAS angka, gap intra-grup
+  // jauh lebih kecil dari antar-grup (proximity 1:3). X 1200x675 tidak muat
+  // 4 grup bertumpuk -> grid 2x2; Farcaster 1080x1080 -> tumpuk 1 kolom.
+  const L=land
+    ?{pad:64,eyebrow:24,eyebrowY:71,title:100,titleY:179,arch:46,archY:250,
+       label:22,value:48,unit:26,footer:22,footerY:615,
+       cols:[64,624],cellW:512,labelYs:[335,473],valueYs:[391,528]}
+    :{pad:72,eyebrow:26,eyebrowY:93,title:116,titleY:216,arch:56,archY:300,
+       label:26,value:60,unit:32,footer:24,footerY:1000,
+       cols:[72],cellW:936,labelYs:[392,543,693,843],valueYs:[461,611,761,911]};
+  const font=(weight,px)=>{x.font=weight+" "+px+"px system-ui,Arial,sans-serif"};
+  const track=px=>{try{x.letterSpacing=px+"px"}catch(e){}};
+  const fit=(text,weight,px,maxW,minPx)=>{
+    let size=px;font(weight,size);
+    while(size>minPx&&x.measureText(text).width>maxW){size-=2;font(weight,size)}
+    return size;
+  };
+  x.textAlign="left";x.textBaseline="alphabetic";
+  x.fillStyle="#b6f34c";font(700,L.eyebrow);track(Math.round(L.eyebrow*.14));
+  x.fillText("POIDH WRAPPED 2026",L.pad,L.eyebrowY);track(0);
+  const title=displayName(w,ens)+"'s year";
+  x.fillStyle="#fff";fit(title,900,L.title,width-L.pad*2,54);
+  x.fillText(title,L.pad,L.titleY);
+  fit(w.archetype,800,L.arch,width-L.pad*2,30);
+  const grad=x.createLinearGradient(L.pad,0,width-L.pad,0);grad.addColorStop(0,"#2dd4ff");grad.addColorStop(1,"#b6f34c");
+  x.fillStyle=grad;x.fillText(w.archetype,L.pad,L.archY);
+  const stats=[
+    ["BOUNTIES",[[String(w.created.length),1],[" posted · ",0],[String(w.funded.length),1],[" funded",0]]],
+    ["CLAIMS",[[String(w.claims.length),1],[" submitted · ",0],[String(w.won.length),1],[" won 🏆",0]]],
+    ["THE MONEY",[[fmtEth(w.ethIn),1],[" ETH in · ",0],[fmtEth(w.ethEarned),1],[" ETH won",0]]],
+    ["THE RECORD",w.winRate===null?[["—",1]]:[[Math.round(w.winRate*100)+"%",1],[" win rate",0],
+      ...(w.bestStreak>1?[[" · ",0],[String(w.bestStreak),1],["-win streak",0]]:[])]]
   ];
-  for(const [big,small] of rows){
-    x.fillStyle="#fff";x.font="900 "+Math.round(width*.042)+"px system-ui,Arial";x.fillText(big,pad,y);
-    x.fillStyle="rgba(255,255,255,.75)";x.font="700 "+Math.round(width*.024)+"px system-ui,Arial";
-    x.fillText(small.toUpperCase(),pad,y+height*.038);y+=height*.108;
-  }
-  x.fillStyle="rgba(255,255,255,.9)";x.font="800 "+Math.round(width*.026)+"px system-ui,Arial";
-  x.fillText(short(w.acct.address)+"  ·  pics or it didn't happen 📸  ·  poidh bounty #1592",pad,height-pad*.8);
+  const segWidth=(segs,vPx,uPx)=>segs.reduce((sum,[t,big])=>{
+    font(big?800:500,big?vPx:uPx);return sum+x.measureText(t).width;
+  },0);
+  stats.forEach(([label,segs],i)=>{
+    const col=land?i%2:0,row=land?Math.floor(i/2):i;
+    const cx=L.cols[col];
+    x.fillStyle="rgba(255,255,255,.78)";font(700,L.label);track(Math.round(L.label*.12));
+    x.fillText(label,cx,L.labelYs[row]);track(0);
+    let vPx=L.value,uPx=L.unit;
+    while(vPx>36&&segWidth(segs,vPx,uPx)>L.cellW){vPx-=2;uPx=Math.round(vPx*.54)}
+    let cxPos=cx;
+    for(const [t,big] of segs){
+      font(big?800:500,big?vPx:uPx);
+      x.fillStyle=big?"#fff":"rgba(255,255,255,.82)";
+      x.fillText(t,cxPos,L.valueYs[row]);
+      cxPos+=x.measureText(t).width;
+    }
+  });
+  x.fillStyle="rgba(255,255,255,.9)";
+  const footL=short(w.acct.address);
+  const footR="pics or it didn't happen 📸 · poidh bounty #1592";
+  fit(footL+"  ·  "+footR,700,L.footer,width-L.pad*2,16);
+  x.textAlign="left";x.fillText(footL,L.pad,L.footerY);
+  x.textAlign="right";x.fillText(footR,width-L.pad,L.footerY);
+  x.textAlign="left";
   return c;
 }
 function download(canvas,name){
